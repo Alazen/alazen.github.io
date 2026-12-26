@@ -1,22 +1,20 @@
 #!/usr/bin/env node
 /**
  * Syncs MODELS in benchmarks/aa-accuracy-vs-hallucination/index.html with live
- * Artificial Analysis Omniscience and AA-Briefcase data.
+ * Artificial Analysis Omniscience and AA-Briefcase public JSON APIs.
  *
  * Usage:
- *   node scripts/sync-aa.mjs                  Refresh existing models in place
- *   node scripts/sync-aa.mjs --dry-run        Preview changes without writing
- *   node scripts/sync-aa.mjs --check          Exit 1 if any model has drifted
- *   node scripts/sync-aa.mjs --list [query]   List AA models with full metrics
+ *   node scripts/sync-aa.mjs                    Refresh existing models in place
+ *   node scripts/sync-aa.mjs --dry-run          Preview changes without writing
+ *   node scripts/sync-aa.mjs --check            Exit 1 if any model has drifted
+ *   node scripts/sync-aa.mjs --list [query]     List AA models with full metrics
  *   node scripts/sync-aa.mjs --add slug1,slug2  Add new AA model slugs
- *   node scripts/sync-aa.mjs --input file.json  Use a saved decrypted AA JSON
- *   node scripts/sync-aa.mjs --save-json file.json  Save decrypted AA JSON
+ *   node scripts/sync-aa.mjs --input file.json  Use a saved AA JSON snapshot
+ *   node scripts/sync-aa.mjs --save-json file.json  Save fetched AA JSON snapshot
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,9 +23,14 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(REPO_ROOT, 'benchmarks', 'aa-accuracy-vs-hallucination', 'index.html');
 
 const AA_ORIGIN = 'https://artificialanalysis.ai';
-const AA_PAGES = ['/evaluations/omniscience', '/evaluations/aa-briefcase'];
-const FETCH_HEADERS = { 'user-agent': 'Mozilla/5.0 (compatible; aa-benchmark-sync/1.0)' };
+const AA_OMNI_API = `${AA_ORIGIN}/api/evaluations/omniscience/models`;
+const AA_BRIEFCASE_API = `${AA_ORIGIN}/api/evaluations/aa-briefcase/models`;
+const FETCH_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (compatible; aa-benchmark-sync/1.0)',
+  accept: 'application/json'
+};
 const SUPPORTED_CREATORS = ['openai', 'google', 'anthropic'];
+const BRIEFCASE_TASK_COUNT = 91;
 
 function printHelp() {
   console.log([
@@ -38,8 +41,8 @@ function printHelp() {
     '  --check               Like --dry-run, exits with code 1 if drift is found',
     '  --list [query]        List live AA models with Omniscience and Briefcase data',
     '  --add slug1,slug2     Add new model slugs (comma-separated) to index.html',
-    '  --input <path>        Read decrypted AA JSON from disk instead of fetching live',
-    '  --save-json <path>    Write decrypted live AA JSON to disk',
+    '  --input <path>        Read saved AA JSON snapshot from disk instead of fetching live',
+    '  --save-json <path>    Write fetched live AA JSON snapshot to disk',
     '  -h, --help            Show this help message',
     '',
     'Note: If a local proxy blocks outbound fetch, clear HTTP_PROXY and HTTPS_PROXY first.'
@@ -92,7 +95,7 @@ function parseArgs(argv) {
   return opts;
 }
 
-async function fetchText(url) {
+async function fetchJson(url) {
   let res;
   try {
     res = await fetch(url, { headers: FETCH_HEADERS });
@@ -106,178 +109,48 @@ async function fetchText(url) {
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching ${url}`);
   }
-  return res.text();
-}
-
-async function mapPool(items, concurrency, fn) {
-  const results = new Array(items.length);
-  let idx = 0;
-  async function worker() {
-    while (idx < items.length) {
-      const cur = idx++;
-      results[cur] = await fn(items[cur], cur);
-    }
-  }
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, worker);
-  await Promise.all(workers);
-  return results;
-}
-
-function tryDecryptPayload(buf, keyHex) {
-  if (buf.length < 17) throw new Error('Payload too short');
-  const key = Buffer.from(keyHex, 'hex');
-  const iv = crypto.createHash('sha256').update(key).digest().subarray(0, 12);
-  const ciphertext = buf.subarray(0, buf.length - 16);
-  const authTag = buf.subarray(buf.length - 16);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(authTag);
-  const compressed = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  return JSON.parse(zlib.gunzipSync(compressed).toString('utf8'));
+  return res.json();
 }
 
 async function fetchLiveAAData() {
-  const dataUrls = new Set();
-  const keys = new Set();
-  const chunkPaths = new Set();
-
-  for (const pagePath of AA_PAGES) {
-    const html = await fetchText(AA_ORIGIN + pagePath);
-    for (const m of html.matchAll(/\/_next\/static\/chunks\/[^"'\s<>]+\.js/g)) chunkPaths.add(m[0]);
-    for (const m of html.matchAll(/\/data\/[a-f0-9]+\.txt/g)) dataUrls.add(m[0]);
-    for (const m of html.matchAll(/\b[a-f0-9]{64}\b/g)) keys.add(m[0]);
+  const [omniscience, briefcase] = await Promise.all([
+    fetchJson(AA_OMNI_API),
+    fetchJson(AA_BRIEFCASE_API)
+  ]);
+  if (!Array.isArray(omniscience) || !omniscience.length) {
+    throw new Error(`Unexpected response from ${AA_OMNI_API}: expected non-empty array.`);
   }
-
-  await mapPool([...chunkPaths], 8, async chunkPath => {
-    try {
-      const js = await fetchText(AA_ORIGIN + chunkPath);
-      for (const m of js.matchAll(/\/data\/[a-f0-9]+\.txt/g)) dataUrls.add(m[0]);
-      for (const m of js.matchAll(/\b[a-f0-9]{64}\b/g)) keys.add(m[0]);
-    } catch {
-      // Ignore individual chunk fetch misses while scanning.
-    }
-  });
-
-  if (!dataUrls.size || !keys.size) {
-    throw new Error(
-      `Could not discover AA data URL (${dataUrls.size}) or decryption key (${keys.size}). ` +
-      'Artificial Analysis may have changed its bundle format or enabled a bot challenge.'
-    );
+  if (!Array.isArray(briefcase) || !briefcase.length) {
+    throw new Error(`Unexpected response from ${AA_BRIEFCASE_API}: expected non-empty array.`);
   }
-
-  for (const dataUrl of dataUrls) {
-    let res;
-    try {
-      res = await fetch(AA_ORIGIN + dataUrl, { headers: FETCH_HEADERS });
-    } catch {
-      continue;
-    }
-    if (!res.ok) continue;
-    const buf = Buffer.from(await res.arrayBuffer());
-    for (const keyHex of keys) {
-      try {
-        const parsed = tryDecryptPayload(buf, keyHex);
-        if (parsed && Array.isArray(parsed.models) && parsed.models.length > 0) {
-          return { data: parsed, dataUrl };
-        }
-      } catch {
-        // Key did not match this payload.
-      }
-    }
-  }
-
-  throw new Error(
-    `Found ${dataUrls.size} data URL(s) and ${keys.size} key candidate(s), but none decrypted into an AA models payload.`
-  );
+  return { omniscience, briefcase };
 }
 
-function splitCacheTokens(tok, cacheHitRate) {
-  if (!tok) return null;
-  if (tok.cacheableInput == null) {
-    return {
-      nonCacheInput: tok.input,
-      cacheRead: 0,
-      cacheWrite: 0,
-      reasoning: tok.reasoning || 0,
-      answer: tok.answer || 0
-    };
-  }
-  if (cacheHitRate == null) return null;
-  const cacheRead = tok.cacheableInput * cacheHitRate;
-  return {
-    nonCacheInput: 0,
-    cacheRead,
-    cacheWrite: tok.input - cacheRead,
-    reasoning: tok.reasoning || 0,
-    answer: tok.answer || 0
-  };
-}
-
-function calcRawCost(split, price) {
-  const inputP = price.input;
-  const outputP = price.output;
-  const cacheHitP = price.cacheHit != null ? price.cacheHit : inputP;
-  const cacheWriteP = price.cacheWrite != null ? price.cacheWrite : inputP;
-  return {
-    nonCacheInput: (split.nonCacheInput / 1e6) * inputP,
-    cacheRead: (split.cacheRead / 1e6) * cacheHitP,
-    cacheWrite: (split.cacheWrite / 1e6) * cacheWriteP,
-    reasoning: (split.reasoning / 1e6) * outputP,
-    answer: (split.answer / 1e6) * outputP
-  };
-}
-
-function blend(a, b, r) {
-  return a * (1 - r) + b * r;
-}
-
-function computeEvalCost(model, evalKey, fallbackMap) {
-  const tok = model.canonicalEvalTokenCounts?.[evalKey];
-  if (!tok || model.price1mInputTokens == null || model.price1mOutputTokens == null) return null;
-  const split = splitCacheTokens(tok, model.cacheHitRate);
-  if (!split) return null;
-  const primary = calcRawCost(split, {
-    input: model.price1mInputTokens,
-    output: model.price1mOutputTokens,
-    cacheHit: model.cacheHitPrice,
-    cacheWrite: model.cacheWritePrice
-  });
-  const fb = fallbackMap?.[model.id];
-  const rate = fb?.rateByEval?.[evalKey];
-  if (rate) {
-    const fbCost = calcRawCost(split, fb.fallbackPrice);
-    return (
-      blend(primary.nonCacheInput, fbCost.nonCacheInput, rate.input) +
-      blend(primary.cacheRead, fbCost.cacheRead, rate.input) +
-      blend(primary.cacheWrite, fbCost.cacheWrite, rate.input) +
-      blend(primary.reasoning, fbCost.reasoning, rate.reasoning) +
-      blend(primary.answer, fbCost.answer, rate.output)
-    );
-  }
-  return primary.nonCacheInput + primary.cacheRead + primary.cacheWrite + primary.reasoning + primary.answer;
-}
-
-function extractMetrics(aaModel, fallbackMap) {
-  const ob = aaModel.omniscienceBreakdown;
-  const omniCost = computeEvalCost(aaModel, 'omniscience', fallbackMap);
-  const briefCost = computeEvalCost(aaModel, 'briefcase', fallbackMap);
+function extractMetrics(omniModel, briefModel) {
+  if (!omniModel || !briefModel) return null;
+  const omniCost = omniModel.evalCost?.total;
+  const briefCost = briefModel.evalCost?.total;
+  const briefTimeSec = briefModel.evalTimePerTask;
   if (
-    !ob ||
-    typeof ob.accuracy !== 'number' ||
-    typeof ob.hallucinationRate !== 'number' ||
-    typeof aaModel.omniscience !== 'number' ||
-    typeof aaModel.briefcaseElo !== 'number' ||
-    omniCost == null ||
-    briefCost == null
+    typeof omniModel.accuracy !== 'number' ||
+    typeof omniModel.hallucinationRate !== 'number' ||
+    typeof omniModel.score !== 'number' ||
+    typeof omniCost !== 'number' ||
+    typeof briefModel.score !== 'number' ||
+    typeof briefCost !== 'number' ||
+    typeof briefTimeSec !== 'number'
   ) {
     return null;
   }
   return {
-    accuracy: ob.accuracy,
-    hallucinationRate: ob.hallucinationRate,
-    netScore: aaModel.omniscience,
+    accuracy: omniModel.accuracy,
+    hallucinationRate: omniModel.hallucinationRate,
+    netScore: omniModel.score,
     totalCost: Number(omniCost.toFixed(4)),
-    briefcaseElo: aaModel.briefcaseElo,
-    briefcaseTotalCost: Number(briefCost.toFixed(4))
+    briefcaseElo: briefModel.score,
+    briefcaseTotalCost: Number(briefCost.toFixed(4)),
+    briefcaseCostPerTask: Number((briefCost / BRIEFCASE_TASK_COUNT).toFixed(4)),
+    briefcaseTimePerTaskMin: Number((briefTimeSec / 60).toFixed(2))
   };
 }
 
@@ -301,7 +174,8 @@ function formatModelsBlock(models, eol) {
       `    { slug: ${jsString(m.slug)}, family: ${jsString(m.family)}, shortName: ${jsString(m.shortName)}, ` +
       `creatorSlug: ${jsString(m.creatorSlug)}, creatorName: ${jsString(m.creatorName)}, ` +
       `accuracy: ${m.accuracy}, hallucinationRate: ${m.hallucinationRate}, netScore: ${m.netScore}, ` +
-      `totalCost: ${m.totalCost}, briefcaseElo: ${m.briefcaseElo}, briefcaseTotalCost: ${m.briefcaseTotalCost} }${comma}`
+      `totalCost: ${m.totalCost}, briefcaseElo: ${m.briefcaseElo}, briefcaseTotalCost: ${m.briefcaseTotalCost}, ` +
+      `briefcaseCostPerTask: ${m.briefcaseCostPerTask}, briefcaseTimePerTaskMin: ${m.briefcaseTimePerTaskMin} }${comma}`
     );
   }
   lines.push('  ];');
@@ -421,41 +295,45 @@ async function main() {
   let sourceLabel;
   if (opts.inputPath) {
     const resolved = path.resolve(opts.inputPath);
-    data = JSON.parse(fs.readFileSync(resolved, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(resolved, 'utf8'));
+    if (!Array.isArray(parsed?.omniscience) || !Array.isArray(parsed?.briefcase)) {
+      throw new Error(`Invalid snapshot format in ${resolved}: expected { omniscience: [], briefcase: [] }.`);
+    }
+    data = parsed;
     sourceLabel = resolved;
   } else {
-    const live = await fetchLiveAAData();
-    data = live.data;
-    sourceLabel = `${AA_ORIGIN}${live.dataUrl}`;
+    data = await fetchLiveAAData();
+    sourceLabel = `${AA_OMNI_API} + ${AA_BRIEFCASE_API}`;
     if (opts.saveJsonPath) {
       const outPath = path.resolve(opts.saveJsonPath);
       fs.writeFileSync(outPath, JSON.stringify(data));
-      console.log(`Saved decrypted AA payload to ${outPath}`);
+      console.log(`Saved AA JSON snapshot to ${outPath}`);
     }
   }
 
-  const fallbackMap = data.priceFallbackByModelId || {};
-  const bySlug = new Map((data.models || []).map(m => [m.slug, m]));
+  const omniBySlug = new Map(data.omniscience.map(m => [m.slug, m]));
+  const briefBySlug = new Map(data.briefcase.map(m => [m.slug, m]));
   const html = fs.readFileSync(HTML_PATH, 'utf8');
   const eol = html.includes('\r\n') ? '\r\n' : '\n';
   const { models, matchText } = readCurrentModels(html);
   const existingSlugs = new Set(models.map(m => m.slug));
 
-  console.log(`Source: ${sourceLabel} (${bySlug.size} total AA models)`);
+  console.log(`Source: ${sourceLabel} (${omniBySlug.size} Omniscience, ${briefBySlug.size} Briefcase models)`);
 
   if (opts.list) {
     const re = opts.listQuery ? new RegExp(opts.listQuery, 'i') : null;
     const rows = [];
-    for (const m of data.models || []) {
-      const metrics = extractMetrics(m, fallbackMap);
+    for (const briefModel of data.briefcase) {
+      const omniModel = omniBySlug.get(briefModel.slug);
+      const metrics = extractMetrics(omniModel, briefModel);
       if (!metrics) continue;
-      const label = `${m.slug} ${m.shortName || m.name || ''} ${m.creator?.name || ''}`;
+      const label = `${briefModel.slug} ${briefModel.shortName || briefModel.name || ''} ${briefModel.creator?.name || ''}`;
       if (re && !re.test(label)) continue;
       rows.push({
-        slug: m.slug,
-        shortName: m.shortName || m.name,
-        creator: m.creator?.slug || 'unknown',
-        inChart: existingSlugs.has(m.slug),
+        slug: briefModel.slug,
+        shortName: briefModel.shortName || briefModel.name,
+        creator: briefModel.creator?.slug || 'unknown',
+        inChart: existingSlugs.has(briefModel.slug),
         ...metrics
       });
     }
@@ -467,32 +345,43 @@ async function main() {
         `${tag} ${r.slug.padEnd(34)} | ${(r.shortName || '').padEnd(32)} | ` +
         `acc ${(r.accuracy * 100).toFixed(1)}% | hal ${(r.hallucinationRate * 100).toFixed(1)}% | ` +
         `cost $${r.totalCost.toFixed(2).padStart(7)} | elo ${r.briefcaseElo.toFixed(1).padStart(6)} | ` +
-        `bCost $${r.briefcaseTotalCost.toFixed(2).padStart(7)}`
+        `bCost/t $${r.briefcaseCostPerTask.toFixed(2).padStart(5)} | bTime ${r.briefcaseTimePerTaskMin.toFixed(1).padStart(4)}m`
       );
     }
     return;
   }
 
   const updatedModels = models.map(m => ({ ...m }));
-  const metricKeys = ['accuracy', 'hallucinationRate', 'netScore', 'totalCost', 'briefcaseElo', 'briefcaseTotalCost'];
+  const metricKeys = [
+    'accuracy',
+    'hallucinationRate',
+    'netScore',
+    'totalCost',
+    'briefcaseElo',
+    'briefcaseTotalCost',
+    'briefcaseCostPerTask',
+    'briefcaseTimePerTaskMin'
+  ];
   const changes = [];
   const missing = [];
 
   for (const entry of updatedModels) {
-    const aaModel = bySlug.get(entry.slug);
-    if (!aaModel) {
+    const omniModel = omniBySlug.get(entry.slug);
+    const briefModel = briefBySlug.get(entry.slug);
+    if (!omniModel || !briefModel) {
       missing.push(entry.slug);
       continue;
     }
-    const live = extractMetrics(aaModel, fallbackMap);
+    const live = extractMetrics(omniModel, briefModel);
     if (!live) {
       missing.push(`${entry.slug} (incomplete metrics on AA)`);
       continue;
     }
     const fieldDiffs = [];
     for (const key of metricKeys) {
-      if (Math.abs(live[key] - entry[key]) > 1e-12) {
-        fieldDiffs.push(`${key}: ${entry[key]} -> ${live[key]}`);
+      const prev = entry[key];
+      if (typeof prev !== 'number' || Math.abs(live[key] - prev) > 1e-12) {
+        fieldDiffs.push(`${key}: ${prev} -> ${live[key]}`);
         entry[key] = live[key];
       }
     }
@@ -502,39 +391,52 @@ async function main() {
   }
 
   const unsupportedCreators = new Set();
+  const pendingAdds = [];
   for (const slug of opts.addSlugs) {
     if (existingSlugs.has(slug)) {
       console.log(`Skipping already-present slug: ${slug}`);
       continue;
     }
-    const aaModel = bySlug.get(slug);
-    if (!aaModel) {
-      throw new Error(`Requested --add slug not found on AA: ${slug}`);
+    const omniModel = omniBySlug.get(slug);
+    const briefModel = briefBySlug.get(slug);
+    if (!omniModel || !briefModel) {
+      throw new Error(`Requested --add slug not found in both AA APIs: ${slug}`);
     }
-    const live = extractMetrics(aaModel, fallbackMap);
+    const live = extractMetrics(omniModel, briefModel);
     if (!live) {
       throw new Error(`Requested --add slug is missing required Omniscience or Briefcase metrics on AA: ${slug}`);
     }
-    const shortName = aaModel.shortName || aaModel.name || slug;
-    const creatorSlug = aaModel.creator?.slug || 'unknown';
-    const creatorName = aaModel.creator?.name || creatorSlug;
+    const shortName = briefModel.shortName || omniModel.shortName || briefModel.name || slug;
+    const creatorSlug = briefModel.creator?.slug || omniModel.creator?.slug || 'unknown';
+    const creatorName = briefModel.creator?.name || omniModel.creator?.name || creatorSlug;
     if (!SUPPORTED_CREATORS.includes(creatorSlug)) {
       unsupportedCreators.add(`${creatorName} (${creatorSlug})`);
     }
-    const newEntry = {
-      slug,
-      family: deriveFamily(shortName),
-      shortName,
-      creatorSlug,
-      creatorName,
-      ...live
-    };
-    insertModel(updatedModels, newEntry);
+    pendingAdds.push({
+      effortLevel: typeof briefModel.effort?.level === 'number' ? briefModel.effort.level : -1,
+      entry: {
+        slug,
+        family: deriveFamily(shortName),
+        shortName,
+        creatorSlug,
+        creatorName,
+        ...live
+      }
+    });
     existingSlugs.add(slug);
+  }
+
+  pendingAdds.sort((a, b) => {
+    if (a.entry.family !== b.entry.family) return a.entry.family.localeCompare(b.entry.family);
+    return b.effortLevel - a.effortLevel;
+  });
+
+  for (const { entry } of pendingAdds) {
+    insertModel(updatedModels, entry);
     changes.push({
       type: 'add',
-      slug,
-      details: `${shortName} | acc ${(live.accuracy * 100).toFixed(1)}%, hal ${(live.hallucinationRate * 100).toFixed(1)}%, cost $${live.totalCost}, elo ${live.briefcaseElo}, bCost $${live.briefcaseTotalCost}`
+      slug: entry.slug,
+      details: `${entry.shortName} | acc ${(entry.accuracy * 100).toFixed(1)}%, hal ${(entry.hallucinationRate * 100).toFixed(1)}%, cost $${entry.totalCost}, elo ${entry.briefcaseElo}, bCost $${entry.briefcaseTotalCost}, bCost/t $${entry.briefcaseCostPerTask}, bTime ${entry.briefcaseTimePerTaskMin}m`
     });
   }
 
