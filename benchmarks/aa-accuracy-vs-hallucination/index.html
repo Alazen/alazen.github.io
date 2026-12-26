@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="AA-Omniscience and AA-Briefcase benchmarks across 69 OpenAI, Google, and Anthropic model variants on a high-contrast dark scatter plot.">
+<meta name="description" content="AA-Omniscience and AA-Briefcase benchmarks across 82 OpenAI, Google, and Anthropic model variants on a high-contrast dark scatter plot.">
 <title>AA-Omniscience Accuracy vs. AA-Omniscience Hallucination Rate</title>
 <style>
   :root {
@@ -1062,7 +1062,7 @@
       <div class="toolbar" id="toolbar" role="group" aria-label="Chart display options">
         <div class="model-picker" id="model-picker">
           <button type="button" class="ctrl-btn model-trigger" id="model-trigger" aria-haspopup="dialog" aria-expanded="false" title="Select models">
-            <span id="model-trigger-label">Models (69/69)</span>
+            <span id="model-trigger-label">Models (82/82)</span>
             <svg class="chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <div class="model-popover" id="model-popover" role="dialog" aria-label="Select models to show" hidden>
@@ -1119,12 +1119,12 @@
       <button type="button" class="legend-btn" data-creator="google" aria-pressed="true">
         <span class="legend-dot" style="background: var(--google);" aria-hidden="true"></span>
         <span>Google</span>
-        <span class="legend-count" id="count-google">(10)</span>
+        <span class="legend-count" id="count-google">(18)</span>
       </button>
       <button type="button" class="legend-btn" data-creator="anthropic" aria-pressed="true">
         <span class="legend-dot" style="background: var(--anthropic);" aria-hidden="true"></span>
         <span>Anthropic</span>
-        <span class="legend-count" id="count-anthropic">(20)</span>
+        <span class="legend-count" id="count-anthropic">(25)</span>
       </button>
       <span class="quadrant-item" id="pareto-legend">
         <span class="swatch-pareto" aria-hidden="true"></span>
@@ -1140,7 +1140,7 @@
 
   <section class="chart-stage" id="chart-stage" aria-label="Interactive scatter plot">
     <div class="chart-shell" id="chart-shell">
-      <svg class="plot" id="plot" role="img" aria-label="Scatter plot comparing AA-Omniscience and AA-Briefcase metrics across 69 OpenAI, Google, and Anthropic models."></svg>
+      <svg class="plot" id="plot" role="img" aria-label="Scatter plot comparing AA-Omniscience and AA-Briefcase metrics across 82 OpenAI, Google, and Anthropic models."></svg>
       <div class="aa-zoom-bar aa-zoom-bar--vertical" id="y-zoom-bar" title="Drag grabbers to zoom Y axis scale (double-click track to reset)"></div>
       <div class="x-zoom-row">
         <button type="button" class="swap-square-btn" id="swap-axes" title="Swap X and Y axes" aria-label="Swap X and Y axes">
@@ -1269,6 +1269,16 @@
     { slug: 'gemini-4-argon', family: 'Gemini 4 Argon', shortName: 'Gemini 4 Argon (high)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.483, hallucinationRate: 0.0425531914893617, netScore: 46.1, totalCost: 54.6566, briefcaseElo: 1480.47, briefcaseTotalCost: 772.3171, briefcaseCostPerTask: 8.487, briefcaseTimePerTaskMin: 31.5 },
     { slug: 'gemini-4-argon-medium', family: 'Gemini 4 Argon', shortName: 'Gemini 4 Argon (medium)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.48966666666666664, hallucinationRate: 0.1541476159372959, netScore: 41.1, totalCost: 6.495, briefcaseElo: 1462.68, briefcaseTotalCost: 863.9927, briefcaseCostPerTask: 9.4944, briefcaseTimePerTaskMin: 27.34 },
 
+    { slug: 'gemini-4-carbon', family: 'Gemini 4 Carbon', shortName: 'Gemini 4 Carbon (high)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.5826666666666667, hallucinationRate: 0.11421725239616613, netScore: 53.5, totalCost: 738.936, briefcaseElo: 1610.63, briefcaseTotalCost: 742.6768, briefcaseCostPerTask: 8.1613, briefcaseTimePerTaskMin: 34.15 },
+    { slug: 'gemini-4-carbon-medium', family: 'Gemini 4 Carbon', shortName: 'Gemini 4 Carbon (medium)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.48933333333333334, hallucinationRate: 0.04242819843342036, netScore: 46.7666666666667, totalCost: 75.8653, briefcaseElo: 1601.74, briefcaseTotalCost: 642.6468, briefcaseCostPerTask: 7.0621, briefcaseTimePerTaskMin: 27.76 },
+    { slug: 'gemini-4-carbon-low', family: 'Gemini 4 Carbon', shortName: 'Gemini 4 Carbon (low)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.49233333333333335, hallucinationRate: 0.19763624425476034, netScore: 39.2, totalCost: 4.5575, briefcaseElo: 1567.14, briefcaseTotalCost: 655.2049, briefcaseCostPerTask: 7.2001, briefcaseTimePerTaskMin: 24.02 },
+
+    { slug: 'gemini-helium', family: 'Gemini Helium', shortName: 'Gemini Helium (xhigh)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.5593333333333333, hallucinationRate: 0.18078668683812404, netScore: 47.9666666666667, totalCost: 718.914, briefcaseElo: 1751.43, briefcaseTotalCost: 281.6847, briefcaseCostPerTask: 3.0954, briefcaseTimePerTaskMin: 16.83 },
+    { slug: 'gemini-helium-high', family: 'Gemini Helium', shortName: 'Gemini Helium (high)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.5383333333333333, hallucinationRate: 0.15812274368231047, netScore: 46.5333333333333, totalCost: 52.4597, briefcaseElo: 1652.92, briefcaseTotalCost: 189.5847, briefcaseCostPerTask: 2.0833, briefcaseTimePerTaskMin: 11.84 },
+    { slug: 'gemini-helium-medium', family: 'Gemini Helium', shortName: 'Gemini Helium (medium)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.5286666666666666, hallucinationRate: 0.19872701555869873, netScore: 43.5, totalCost: 12.6429, briefcaseElo: 1517.86, briefcaseTotalCost: 83.3237, briefcaseCostPerTask: 0.9156, briefcaseTimePerTaskMin: 5.9 },
+    { slug: 'gemini-helium-low', family: 'Gemini Helium', shortName: 'Gemini Helium (low)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.5123333333333333, hallucinationRate: 0.2966507177033493, netScore: 36.7666666666667, totalCost: 5.9598, briefcaseElo: 1198.05, briefcaseTotalCost: 28.4684, briefcaseCostPerTask: 0.3128, briefcaseTimePerTaskMin: 2.74 },
+    { slug: 'gemini-helium-minimal', family: 'Gemini Helium', shortName: 'Gemini Helium (minimal)', creatorSlug: 'google', creatorName: 'Google', accuracy: 0.48733333333333334, hallucinationRate: 0.5916775032509753, netScore: 18.4, totalCost: 1.497, briefcaseElo: 1132.78, briefcaseTotalCost: 22.4786, briefcaseCostPerTask: 0.247, briefcaseTimePerTaskMin: 2.2 },
+
     { slug: 'claude-opus-5-5', family: 'Claude Opus 5.5', shortName: 'Claude Opus 5.5 (max)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.655, hallucinationRate: 0.5033816425120773, netScore: 48.1333333333333, totalCost: 562.1545, briefcaseElo: 1787.44, briefcaseTotalCost: 1915.1835, briefcaseCostPerTask: 21.046, briefcaseTimePerTaskMin: 57.31 },
     { slug: 'claude-opus-5-5-xhigh', family: 'Claude Opus 5.5', shortName: 'Claude Opus 5.5 (xhigh)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.6553333333333333, hallucinationRate: 0.6499032882011605, netScore: 43.1333333333333, totalCost: 44.3289, briefcaseElo: 1750.43, briefcaseTotalCost: 1116.2229, briefcaseCostPerTask: 12.2662, briefcaseTimePerTaskMin: 36.58 },
     { slug: 'claude-opus-5-5-high', family: 'Claude Opus 5.5', shortName: 'Claude Opus 5.5 (high)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.6483333333333333, hallucinationRate: 0.6388625592417062, netScore: 42.3666666666667, totalCost: 27.942, briefcaseElo: 1673.04, briefcaseTotalCost: 570.6448, briefcaseCostPerTask: 6.2708, briefcaseTimePerTaskMin: 20.86 },
@@ -1291,7 +1301,13 @@
     { slug: 'claude-opus-5-6-xhigh', family: 'Claude Opus 5.6', shortName: 'Claude Opus 5.6 (xhigh)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.761, hallucinationRate: 0.3612273361227336, netScore: 67.4666666666667, totalCost: 30.0128, briefcaseElo: 1700.46, briefcaseTotalCost: 590.6167, briefcaseCostPerTask: 6.4903, briefcaseTimePerTaskMin: 24.07 },
     { slug: 'claude-opus-5-6-high', family: 'Claude Opus 5.6', shortName: 'Claude Opus 5.6 (high)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7493333333333333, hallucinationRate: 0.3470744680851064, netScore: 66.2333333333333, totalCost: 22.7877, briefcaseElo: 1677.16, briefcaseTotalCost: 407.916, briefcaseCostPerTask: 4.4826, briefcaseTimePerTaskMin: 18.57 },
     { slug: 'claude-opus-5-6-medium', family: 'Claude Opus 5.6', shortName: 'Claude Opus 5.6 (medium)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7416666666666667, hallucinationRate: 0.352258064516129, netScore: 65.0666666666667, totalCost: 18.2182, briefcaseElo: 1645.56, briefcaseTotalCost: 310.1739, briefcaseCostPerTask: 3.4085, briefcaseTimePerTaskMin: 14.96 },
-    { slug: 'claude-opus-5-6-low', family: 'Claude Opus 5.6', shortName: 'Claude Opus 5.6 (low)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7416666666666667, hallucinationRate: 0.36258064516129035, netScore: 64.8, totalCost: 17.0183, briefcaseElo: 1614.54, briefcaseTotalCost: 278.4951, briefcaseCostPerTask: 3.0604, briefcaseTimePerTaskMin: 13.62 }
+    { slug: 'claude-opus-5-6-low', family: 'Claude Opus 5.6', shortName: 'Claude Opus 5.6 (low)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7416666666666667, hallucinationRate: 0.36258064516129035, netScore: 64.8, totalCost: 17.0183, briefcaseElo: 1614.54, briefcaseTotalCost: 278.4951, briefcaseCostPerTask: 3.0604, briefcaseTimePerTaskMin: 13.62 },
+
+    { slug: 'claude-sonnet-5-6', family: 'Claude Sonnet 5.6', shortName: 'Claude Sonnet 5.6 (max)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.716, hallucinationRate: 0.34624413145539906, netScore: 61.7666666666667, totalCost: 48.7395, briefcaseElo: 1731.48, briefcaseTotalCost: 1506.6186, briefcaseCostPerTask: 16.5562, briefcaseTimePerTaskMin: 63.92 },
+    { slug: 'claude-sonnet-5-6-xhigh', family: 'Claude Sonnet 5.6', shortName: 'Claude Sonnet 5.6 (xhigh)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7113333333333334, hallucinationRate: 0.3891454965357968, netScore: 59.9, totalCost: 19.154, briefcaseElo: 1665.03, briefcaseTotalCost: 473.2304, briefcaseCostPerTask: 5.2003, briefcaseTimePerTaskMin: 26.36 },
+    { slug: 'claude-sonnet-5-6-high', family: 'Claude Sonnet 5.6', shortName: 'Claude Sonnet 5.6 (high)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.7056666666666667, hallucinationRate: 0.39184597961494905, netScore: 59.0333333333333, totalCost: 11.6633, briefcaseElo: 1604.01, briefcaseTotalCost: 221.153, briefcaseCostPerTask: 2.4303, briefcaseTimePerTaskMin: 15.73 },
+    { slug: 'claude-sonnet-5-6-medium', family: 'Claude Sonnet 5.6', shortName: 'Claude Sonnet 5.6 (medium)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.697, hallucinationRate: 0.42684268426842686, netScore: 56.7666666666667, totalCost: 8.1996, briefcaseElo: 1495.55, briefcaseTotalCost: 105.5923, briefcaseCostPerTask: 1.1604, briefcaseTimePerTaskMin: 8.46 },
+    { slug: 'claude-sonnet-5-6-low', family: 'Claude Sonnet 5.6', shortName: 'Claude Sonnet 5.6 (low)', creatorSlug: 'anthropic', creatorName: 'Anthropic', accuracy: 0.691, hallucinationRate: 0.4174757281553398, netScore: 56.2, totalCost: 7.2705, briefcaseElo: 1426.84, briefcaseTotalCost: 86.1424, briefcaseCostPerTask: 0.9466, briefcaseTimePerTaskMin: 7.69 }
   ];
 
   const NS = 'http://www.w3.org/2000/svg';
