@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Quarto</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #000000;
+      --fg: #ffffff;
+      --muted: rgba(255, 255, 255, 0.56);
+      --faint: rgba(255, 255, 255, 0.28);
+      --font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #viewer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: var(--bg);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #viewer.dragging {
+      cursor: grabbing;
+    }
+
+    .scrim-top,
+    .scrim-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .scrim-top {
+      top: 0;
+      height: calc(88px + env(safe-area-inset-top));
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.58), rgba(0, 0, 0, 0));
+    }
+
+    .scrim-bottom {
+      bottom: 0;
+      height: calc(120px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.68), rgba(0, 0, 0, 0));
+    }
+
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      padding: calc(20px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 16px calc(24px + env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--fg);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      pointer-events: auto;
+    }
+
+    .text-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 450;
+      letter-spacing: -0.01em;
+      padding: 6px 0;
+      cursor: pointer;
+      transition: color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .text-btn:hover,
+    .text-btn[aria-pressed="true"] {
+      color: var(--fg);
+    }
+
+    .text-btn[aria-pressed="true"] {
+      text-decoration: underline;
+      text-underline-offset: 6px;
+      text-decoration-thickness: 1px;
+    }
+
+    .text-btn:focus-visible,
+    .nav-btn:focus-visible,
+    .hotspot:focus-visible,
+    .plan-dot:focus-visible {
+      outline: 1.5px solid var(--fg);
+      outline-offset: 5px;
+    }
+
+    #hotspots {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hotspot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 48px;
+      height: 48px;
+      margin: -24px 0 0 -24px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.22s ease;
+    }
+
+    .hotspot-ring {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.25px solid rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hotspot-core {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.92);
+    }
+
+    .hotspot:hover .hotspot-ring,
+    .hotspot:active .hotspot-ring {
+      transform: scale(1.18);
+      border-color: #ffffff;
+    }
+
+    .hotspot-label {
+      position: absolute;
+      top: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 450;
+      letter-spacing: 0.01em;
+      color: rgba(255, 255, 255, 0.82);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    .hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(74px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 4;
+      margin: 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.64);
+      letter-spacing: 0.01em;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .hint.hidden {
+      opacity: 0;
+    }
+
+    .bottombar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding: 16px calc(24px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+      pointer-events: none;
+    }
+
+    .points-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 24px;
+      pointer-events: auto;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 450;
+      letter-spacing: -0.01em;
+      padding: 6px 0;
+      cursor: pointer;
+      transition: color 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .nav-btn[aria-current="location"] {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 7px;
+      text-decoration-thickness: 1px;
+    }
+
+    .miniplan {
+      width: 68px;
+      height: 78px;
+      flex: 0 0 auto;
+      overflow: visible;
+      pointer-events: auto;
+    }
+
+    .plan-wall {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.42);
+      stroke-width: 1.2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .plan-window {
+      stroke: rgba(255, 255, 255, 0.88);
+      stroke-width: 2.2;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .plan-cone {
+      fill: rgba(255, 255, 255, 0.24);
+      pointer-events: none;
+    }
+
+    .plan-dot {
+      fill: rgba(255, 255, 255, 0.42);
+      cursor: pointer;
+      transition: fill 0.2s ease, r 0.2s ease;
+    }
+
+    .plan-dot:hover {
+      fill: rgba(255, 255, 255, 0.85);
+    }
+
+    .plan-dot.active {
+      fill: #ffffff;
+    }
+
+    .status {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 14px;
+      text-align: center;
+      transition: opacity 0.35s ease;
+    }
+
+    .status.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        padding: calc(16px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 12px calc(18px + env(safe-area-inset-left));
+      }
+
+      .bottombar {
+        gap: 12px;
+        padding: 12px calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      }
+
+      .points-nav {
+        gap: 4px 14px;
+        min-width: 0;
+      }
+
+      .nav-btn {
+        font-size: 13px;
+        padding: 8px 0;
+      }
+
+      .miniplan {
+        width: 48px;
+        height: 56px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hotspot,
+      .hotspot-ring,
+      .hint,
+      .status,
+      .text-btn,
+      .nav-btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewer" aria-label="Visualizador 360 do quarto"></canvas>
+  <div class="scrim-top" aria-hidden="true"></div>
+  <div class="scrim-bottom" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <h1 class="title">Quarto</h1>
+    <div class="actions">
+      <button id="gyro-btn" class="text-btn" type="button" aria-pressed="false" hidden>Giroscopio</button>
+      <button id="fs-btn" class="text-btn" type="button" aria-pressed="false" hidden>Tela cheia</button>
+    </div>
+  </header>
+
+  <div id="hotspots" aria-label="Pontos de navegacao no piso"></div>
+  <p id="hint" class="hint">Arraste para olhar ao redor</p>
+
+  <footer class="bottombar">
+    <nav id="points-nav" class="points-nav" aria-label="Pontos do quarto"></nav>
+    <svg id="miniplan" class="miniplan" viewBox="-0.25 -0.25 3.90 4.45" role="img" aria-label="Planta com posicao e direcao atual">
+      <path class="plan-wall" d="M 0 3.951 L 3.404 3.951 L 3.404 0 L 2.503 0 L 2.503 1.397 L 0 1.397 Z" />
+      <line class="plan-window" x1="0" y1="1.951" x2="0" y2="3.401" />
+      <path id="plan-cone" class="plan-cone" d="" />
+      <g id="plan-dots"></g>
+    </svg>
+  </footer>
+
+  <div id="status" class="status" role="status" aria-live="polite">Carregando vista...</div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const ROOM_D = 3.951415;
+      const FLOOR_HOTSPOT_Z = 0.06;
+      const MIN_FOV = 48;
+      const MAX_FOV = 114;
+      const getDefaultFov = (w, h) => (w < h ? 102 : 78);
+      let defaultFov = getDefaultFov(window.innerWidth, window.innerHeight);
+      const TRANSITION_MS = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
+
+      const POINTS = [
+        {
+          id: "canto",
+          label: "Canto",
+          src: "panos/03-canto.webp?v=3",
+          pos: [2.72, 0.72, 1.48],
+          initialYaw: -0.34,
+          initialPitch: 0.0,
+          links: ["centro", "janela", "corredor"],
+        },
+        {
+          id: "centro",
+          label: "Centro",
+          src: "panos/01-centro.webp?v=3",
+          pos: [1.65, 1.25, 1.48],
+          initialYaw: -0.45,
+          initialPitch: -0.02,
+          links: ["janela", "canto", "corredor"],
+        },
+        {
+          id: "janela",
+          label: "Janela",
+          src: "panos/02-janela.webp?v=3",
+          pos: [0.72, 1.32, 1.48],
+          initialYaw: 1.32,
+          initialPitch: -0.02,
+          links: ["centro", "canto"],
+        },
+        {
+          id: "corredor",
+          label: "Corredor",
+          src: "panos/04-corredor.webp?v=3",
+          pos: [2.95, 2.95, 1.48],
+          initialYaw: 0.0,
+          initialPitch: -0.03,
+          links: ["centro", "canto"],
+        },
+      ];
+
+      const pointById = new Map(POINTS.map((p) => [p.id, p]));
+      const canvas = document.getElementById("viewer");
+      const hotspotsEl = document.getElementById("hotspots");
+      const navEl = document.getElementById("points-nav");
+      const statusEl = document.getElementById("status");
+      const hintEl = document.getElementById("hint");
+      const gyroBtn = document.getElementById("gyro-btn");
+      const fsBtn = document.getElementById("fs-btn");
+      const planCone = document.getElementById("plan-cone");
+      const planDotsEl = document.getElementById("plan-dots");
+
+      let isWebGL2 = false;
+      let gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
+      if (gl) {
+        isWebGL2 = true;
+      } else {
+        gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+      }
+
+      if (!gl) {
+        statusEl.textContent = "Este navegador nao suporta WebGL para o tour 360.";
+        return;
+      }
+
+      const vsSource = isWebGL2
+        ? `#version 300 es
+           const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+           out vec2 vNdc;
+           void main() {
+             vNdc = POS[gl_VertexID];
+             gl_Position = vec4(vNdc, 0.0, 1.0);
+           }`
+        : `attribute vec2 aPos;
+           varying vec2 vNdc;
+           void main() {
+             vNdc = aPos;
+             gl_Position = vec4(aPos, 0.0, 1.0);
+           }`;
+
+      const fsSource = isWebGL2
+        ? `#version 300 es
+           precision highp float;
+           in vec2 vNdc;
+           out vec4 fragColor;
+           uniform sampler2D uTexA;
+           uniform sampler2D uTexB;
+           uniform float uMix;
+           uniform vec3 uForward;
+           uniform vec3 uRight;
+           uniform vec3 uUp;
+           uniform float uHalfW;
+           uniform float uHalfH;
+
+           const float INV_2PI = 0.15915494309189535;
+           const float INV_PI  = 0.3183098861837907;
+
+           vec4 sampleEquirect(sampler2D tex, vec3 dir) {
+             float az = atan(dir.x, dir.y);
+             float u = fract(0.5 + az * INV_2PI);
+             float uShift = fract(az * INV_2PI);
+             float v = clamp(0.5 - asin(clamp(dir.z, -1.0, 1.0)) * INV_PI, 0.0005, 0.9995);
+             vec2 duA = vec2(dFdx(u), dFdy(u));
+             vec2 duB = vec2(dFdx(uShift), dFdy(uShift));
+             vec2 dU = (dot(duA, duA) < dot(duB, duB)) ? duA : duB;
+             vec2 dV = vec2(dFdx(v), dFdy(v));
+             return textureGrad(tex, vec2(u, v), vec2(dU.x, dV.x), vec2(dU.y, dV.y));
+           }
+
+           void main() {
+             vec3 dir = normalize(uForward + uRight * (vNdc.x * uHalfW) + uUp * (vNdc.y * uHalfH));
+             vec4 colA = sampleEquirect(uTexA, dir);
+             if (uMix <= 0.001) {
+               fragColor = colA;
+               return;
+             }
+             vec4 colB = sampleEquirect(uTexB, dir);
+             fragColor = mix(colA, colB, uMix);
+           }`
+        : `precision highp float;
+           varying vec2 vNdc;
+           uniform sampler2D uTexA;
+           uniform sampler2D uTexB;
+           uniform float uMix;
+           uniform vec3 uForward;
+           uniform vec3 uRight;
+           uniform vec3 uUp;
+           uniform float uHalfW;
+           uniform float uHalfH;
+
+           const float INV_2PI = 0.15915494309189535;
+           const float INV_PI  = 0.3183098861837907;
+
+           vec4 sampleEquirect(sampler2D tex, vec3 dir) {
+             float u = fract(0.5 + atan(dir.x, dir.y) * INV_2PI);
+             float v = clamp(0.5 - asin(clamp(dir.z, -1.0, 1.0)) * INV_PI, 0.0005, 0.9995);
+             return texture2D(tex, vec2(u, v));
+           }
+
+           void main() {
+             vec3 dir = normalize(uForward + uRight * (vNdc.x * uHalfW) + uUp * (vNdc.y * uHalfH));
+             vec4 colA = sampleEquirect(uTexA, dir);
+             if (uMix <= 0.001) {
+               gl_FragColor = colA;
+               return;
+             }
+             vec4 colB = sampleEquirect(uTexB, dir);
+             gl_FragColor = mix(colA, colB, uMix);
+           }`;
+
+      function compileShader(type, src) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, src);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(shader) || "Shader compile error");
+        }
+        return shader;
+      }
+
+      function createProgram() {
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(prog) || "Program link error");
+        }
+        return prog;
+      }
+
+      const program = createProgram();
+      gl.useProgram(program);
+
+      if (isWebGL2) {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+      } else {
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(program, "aPos");
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      }
+
+      const uniforms = {
+        texA: gl.getUniformLocation(program, "uTexA"),
+        texB: gl.getUniformLocation(program, "uTexB"),
+        mix: gl.getUniformLocation(program, "uMix"),
+        forward: gl.getUniformLocation(program, "uForward"),
+        right: gl.getUniformLocation(program, "uRight"),
+        up: gl.getUniformLocation(program, "uUp"),
+        halfW: gl.getUniformLocation(program, "uHalfW"),
+        halfH: gl.getUniformLocation(program, "uHalfH"),
+      };
+      gl.uniform1i(uniforms.texA, 0);
+      gl.uniform1i(uniforms.texB, 1);
+
+      const anisoExt =
+        gl.getExtension("EXT_texture_filter_anisotropic") ||
+        gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+      const maxAniso = anisoExt ? Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
+
+      const textures = new Map();
+      const pendingLoads = new Map();
+
+      function createTextureFromImage(img) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        if (isWebGL2) {
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          if (anisoExt && maxAniso > 1) {
+            gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+          }
+        } else {
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        }
+        return tex;
+      }
+
+      function loadPointTexture(point) {
+        if (textures.has(point.id)) return Promise.resolve(textures.get(point.id));
+        if (pendingLoads.has(point.id)) return pendingLoads.get(point.id);
+        const promise = new Promise((resolve, reject) => {
+          const img = new Image();
+          img.decoding = "async";
+          img.onload = () => {
+            const tex = createTextureFromImage(img);
+            textures.set(point.id, tex);
+            pendingLoads.delete(point.id);
+            resolve(tex);
+          };
+          img.onerror = () => {
+            pendingLoads.delete(point.id);
+            reject(new Error("Falha ao carregar " + point.src));
+          };
+          img.src = point.src;
+        });
+        pendingLoads.set(point.id, promise);
+        return promise;
+      }
+
+      const state = {
+        currentId: POINTS[0].id,
+        yaw: POINTS[0].initialYaw,
+        pitch: POINTS[0].initialPitch,
+        fov: defaultFov,
+        targetFov: defaultFov,
+        velYaw: 0,
+        velPitch: 0,
+        dragging: false,
+        hintDismissed: false,
+        cssWidth: window.innerWidth,
+        cssHeight: window.innerHeight,
+        transition: null,
+        gyroActive: false,
+        gyroAnchor: null,
+        gyroBaseYaw: 0,
+        gyroBasePitch: 0,
+        needsRender: true,
+      };
+
+      const navButtons = new Map();
+      const planDots = new Map();
+      const hotspotButtons = [];
+
+      function buildStaticUI() {
+        for (const p of POINTS) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "nav-btn";
+          btn.textContent = p.label;
+          btn.addEventListener("click", () => goToPoint(p.id, false));
+          navEl.appendChild(btn);
+          navButtons.set(p.id, btn);
+
+          const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          dot.setAttribute("cx", p.pos[0].toFixed(3));
+          dot.setAttribute("cy", (ROOM_D - p.pos[1]).toFixed(3));
+          dot.setAttribute("r", "0.14");
+          dot.setAttribute("tabindex", "0");
+          dot.setAttribute("role", "button");
+          dot.setAttribute("aria-label", "Ir para " + p.label);
+          dot.classList.add("plan-dot");
+          dot.addEventListener("click", () => goToPoint(p.id, false));
+          dot.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              goToPoint(p.id, false);
+            }
+          });
+          planDotsEl.appendChild(dot);
+          planDots.set(p.id, dot);
+        }
+
+        if (document.fullscreenEnabled) {
+          fsBtn.hidden = false;
+          fsBtn.addEventListener("click", toggleFullscreen);
+          document.addEventListener("fullscreenchange", () => {
+            fsBtn.setAttribute("aria-pressed", String(Boolean(document.fullscreenElement)));
+          });
+        }
+
+        const hasOrientation = typeof window.DeviceOrientationEvent !== "undefined";
+        const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+        if (hasOrientation && isCoarse) {
+          gyroBtn.hidden = false;
+          gyroBtn.addEventListener("click", toggleGyro);
+        }
+      }
+
+      function rebuildHotspots() {
+        hotspotsEl.textContent = "";
+        hotspotButtons.length = 0;
+        const current = pointById.get(state.currentId);
+        for (const targetId of current.links) {
+          const target = pointById.get(targetId);
+          if (!target) continue;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "hotspot";
+          btn.setAttribute("aria-label", "Ir para " + target.label);
+
+          const ring = document.createElement("span");
+          ring.className = "hotspot-ring";
+          const core = document.createElement("span");
+          core.className = "hotspot-core";
+          ring.appendChild(core);
+
+          const lbl = document.createElement("span");
+          lbl.className = "hotspot-label";
+          lbl.textContent = target.label;
+
+          btn.append(ring, lbl);
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            goToPoint(target.id, true);
+          });
+          hotspotsEl.appendChild(btn);
+          hotspotButtons.push({ btn, target });
+        }
+      }
+
+      function updateActiveUI() {
+        for (const [id, btn] of navButtons) {
+          if (id === state.currentId) btn.setAttribute("aria-current", "location");
+          else btn.removeAttribute("aria-current");
+        }
+        for (const [id, dot] of planDots) {
+          dot.classList.toggle("active", id === state.currentId);
+          dot.setAttribute("r", id === state.currentId ? "0.17" : "0.12");
+        }
+        rebuildHotspots();
+        state.needsRender = true;
+      }
+
+      function dismissHint() {
+        if (!state.hintDismissed) {
+          state.hintDismissed = true;
+          hintEl.classList.add("hidden");
+        }
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      function deviceOrientationToYawPitch(alpha, beta, gamma) {
+        const deg = Math.PI / 180;
+        const ha = alpha * deg * 0.5;
+        const hb = beta * deg * 0.5;
+        const hg = gamma * deg * 0.5;
+
+        const ca = Math.cos(ha), sa = Math.sin(ha);
+        const cb = Math.cos(hb), sb = Math.sin(hb);
+        const cg = Math.cos(hg), sg = Math.sin(hg);
+
+        // W3C intrinsic Z-X'-Y'' quaternion mapping device frame to East-North-Up (+X, +Y, +Z)
+        const qw = ca * cb * cg - sa * sb * sg;
+        const qx = ca * sb * cg + sa * cb * sg;
+        const qy = sa * sb * cg + ca * cb * sg;
+        const qz = sa * cb * cg - ca * sb * sg;
+
+        // Back camera forward axis (0, 0, -1) in world East-North-Up space
+        const fx = -2 * (qx * qz + qw * qy);
+        const fy = -2 * (qy * qz - qw * qx);
+        const fz = -(1 - 2 * (qx * qx + qy * qy));
+
+        const yaw = Math.atan2(fx, fy);
+        const pitch = Math.asin(Math.max(-1, Math.min(1, fz)));
+        return { yaw, pitch };
+      }
+
+      function onDeviceOrientation(e) {
+        if (!state.gyroActive || e.alpha === null || e.beta === null || e.gamma === null) return;
+        const pose = deviceOrientationToYawPitch(e.alpha, e.beta, e.gamma);
+        if (!state.gyroAnchor) {
+          state.gyroAnchor = pose;
+          state.gyroBaseYaw = state.yaw;
+          state.gyroBasePitch = state.pitch;
+        }
+        state.yaw = state.gyroBaseYaw + (pose.yaw - state.gyroAnchor.yaw);
+        state.pitch = Math.max(-1.42, Math.min(1.42, state.gyroBasePitch + (pose.pitch - state.gyroAnchor.pitch)));
+        state.needsRender = true;
+      }
+
+      async function toggleGyro() {
+        if (state.gyroActive) {
+          state.gyroActive = false;
+          state.gyroAnchor = null;
+          window.removeEventListener("deviceorientation", onDeviceOrientation);
+          gyroBtn.setAttribute("aria-pressed", "false");
+          return;
+        }
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === "function") {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== "granted") return;
+          }
+          state.gyroActive = true;
+          state.gyroAnchor = null;
+          window.addEventListener("deviceorientation", onDeviceOrientation, { passive: true });
+          gyroBtn.setAttribute("aria-pressed", "true");
+          dismissHint();
+        } catch (_) {
+          state.gyroActive = false;
+          gyroBtn.setAttribute("aria-pressed", "false");
+        }
+      }
+
+      async function goToPoint(targetId, keepHeading) {
+        if (targetId === state.currentId && !state.transition) return;
+        const target = pointById.get(targetId);
+        if (!target) return;
+        dismissHint();
+
+        const fromId = state.currentId;
+        const fromTex = textures.get(fromId);
+        let toTex;
+        try {
+          toTex = await loadPointTexture(target);
+        } catch (_) {
+          return;
+        }
+
+        if (!fromTex || TRANSITION_MS === 0) {
+          state.currentId = targetId;
+          if (!keepHeading) {
+            state.yaw = target.initialYaw;
+            state.pitch = target.initialPitch;
+          }
+          state.transition = null;
+          updateActiveUI();
+          return;
+        }
+
+        const startYaw = state.yaw;
+        const startPitch = state.pitch;
+        let endYaw = keepHeading ? startYaw : target.initialYaw;
+        let endPitch = keepHeading ? startPitch : target.initialPitch;
+
+        if (!keepHeading) {
+          let delta = endYaw - startYaw;
+          while (delta > Math.PI) delta -= 2 * Math.PI;
+          while (delta < -Math.PI) delta += 2 * Math.PI;
+          endYaw = startYaw + delta;
+        }
+
+        state.currentId = targetId;
+        updateActiveUI();
+        state.transition = {
+          fromTex,
+          toTex,
+          start: performance.now(),
+          duration: TRANSITION_MS,
+          startYaw,
+          endYaw,
+          startPitch,
+          endPitch,
+          startFov: state.fov,
+        };
+        state.needsRender = true;
+      }
+
+      function computeBasis(yaw, pitch) {
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+        const sy = Math.sin(yaw);
+        const cy = Math.cos(yaw);
+        return {
+          forward: [cp * sy, cp * cy, sp],
+          right: [cy, -sy, 0],
+          up: [-sp * sy, -sp * cy, cp],
+        };
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const wasPortrait = state.cssWidth < state.cssHeight;
+        state.cssWidth = window.innerWidth;
+        state.cssHeight = window.innerHeight;
+        const isPortrait = state.cssWidth < state.cssHeight;
+        if (wasPortrait !== isPortrait) {
+          defaultFov = getDefaultFov(state.cssWidth, state.cssHeight);
+          state.fov = defaultFov;
+          state.targetFov = defaultFov;
+        }
+        const w = Math.max(1, Math.round(state.cssWidth * dpr));
+        const h = Math.max(1, Math.round(state.cssHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+          state.needsRender = true;
+        }
+      }
+
+      function updateHotspotPositions(basis, halfW, halfH) {
+        const curPos = pointById.get(state.currentId).pos;
+        const F = basis.forward;
+        const R = basis.right;
+        const U = basis.up;
+        for (const item of hotspotButtons) {
+          const tp = item.target.pos;
+          const vx = tp[0] - curPos[0];
+          const vy = tp[1] - curPos[1];
+          const vz = FLOOR_HOTSPOT_Z - curPos[2];
+          const z = vx * F[0] + vy * F[1] + vz * F[2];
+          if (z <= 0.15) {
+            item.btn.style.opacity = "0";
+            item.btn.style.pointerEvents = "none";
+            continue;
+          }
+          const x = vx * R[0] + vy * R[1] + vz * R[2];
+          const y = vx * U[0] + vy * U[1] + vz * U[2];
+          const ndcX = x / z / halfW;
+          const ndcY = y / z / halfH;
+          if (Math.abs(ndcX) > 1.05 || Math.abs(ndcY) > 1.05) {
+            item.btn.style.opacity = "0";
+            item.btn.style.pointerEvents = "none";
+            continue;
+          }
+          const px = (ndcX * 0.5 + 0.5) * state.cssWidth;
+          const py = (0.5 - ndcY * 0.5) * state.cssHeight;
+          item.btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+          item.btn.style.opacity = "1";
+          item.btn.style.pointerEvents = "auto";
+        }
+      }
+
+      function updateMiniplan(halfW) {
+        const p = pointById.get(state.currentId).pos;
+        const cx = p[0];
+        const cy = ROOM_D - p[1];
+        const halfAngle = Math.atan(halfW);
+        const r = 1.05;
+        const a1 = state.yaw - halfAngle;
+        const a2 = state.yaw + halfAngle;
+        const x1 = cx + Math.sin(a1) * r;
+        const y1 = cy - Math.cos(a1) * r;
+        const x2 = cx + Math.sin(a2) * r;
+        const y2 = cy - Math.cos(a2) * r;
+        planCone.setAttribute(
+          "d",
+          `M ${cx.toFixed(3)} ${cy.toFixed(3)} L ${x1.toFixed(3)} ${y1.toFixed(3)} A ${r} ${r} 0 0 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`
+        );
+      }
+
+      function renderFrame(now) {
+        requestAnimationFrame(renderFrame);
+
+        let mix = 0;
+        let texA = textures.get(state.currentId);
+        let texB = texA;
+        let renderFov = state.fov;
+
+        if (state.transition) {
+          const t = state.transition;
+          const raw = Math.min(1, (now - t.start) / t.duration);
+          const ease = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+          texA = t.fromTex;
+          texB = t.toTex;
+          mix = ease;
+          state.yaw = t.startYaw + (t.endYaw - t.startYaw) * ease;
+          state.pitch = t.startPitch + (t.endPitch - t.startPitch) * ease;
+          renderFov = t.startFov - Math.sin(raw * Math.PI) * 5.5;
+          state.needsRender = true;
+          if (raw >= 1) {
+            state.transition = null;
+          }
+        } else {
+          if (!state.dragging && (Math.abs(state.velYaw) > 0.00005 || Math.abs(state.velPitch) > 0.00005)) {
+            state.yaw += state.velYaw;
+            state.pitch = Math.max(-1.42, Math.min(1.42, state.pitch + state.velPitch));
+            state.velYaw *= 0.9;
+            state.velPitch *= 0.9;
+            state.needsRender = true;
+          }
+          if (Math.abs(state.targetFov - state.fov) > 0.02) {
+            state.fov += (state.targetFov - state.fov) * 0.2;
+            renderFov = state.fov;
+            state.needsRender = true;
+          }
+        }
+
+        if (!texA || !state.needsRender) return;
+        state.needsRender = false;
+
+        const aspect = state.cssWidth / Math.max(1, state.cssHeight);
+        const halfH = Math.tan((renderFov * Math.PI) / 360);
+        const halfW = halfH * aspect;
+        const basis = computeBasis(state.yaw, state.pitch);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texA);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texB || texA);
+
+        gl.uniform1f(uniforms.mix, mix);
+        gl.uniform3fv(uniforms.forward, basis.forward);
+        gl.uniform3fv(uniforms.right, basis.right);
+        gl.uniform3fv(uniforms.up, basis.up);
+        gl.uniform1f(uniforms.halfW, halfW);
+        gl.uniform1f(uniforms.halfH, halfH);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        updateHotspotPositions(basis, halfW, halfH);
+        updateMiniplan(halfW);
+      }
+
+      // Pointer drag & two-finger pinch zoom
+      const activePointers = new Map();
+      let lastX = 0;
+      let lastY = 0;
+      let pinchStartDist = 0;
+      let pinchStartFov = defaultFov;
+      let lastTapTime = 0;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          state.dragging = true;
+          state.velYaw = 0;
+          state.velPitch = 0;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          canvas.classList.add("dragging");
+
+          const now = performance.now();
+          if (now - lastTapTime < 280) {
+            state.targetFov = defaultFov;
+            state.needsRender = true;
+          }
+          lastTapTime = now;
+        } else if (activePointers.size === 2) {
+          state.dragging = false;
+          const pts = [...activePointers.values()];
+          pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          pinchStartFov = state.targetFov;
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2) {
+          const pts = [...activePointers.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (pinchStartDist > 0) {
+            const scale = pinchStartDist / Math.max(10, dist);
+            state.targetFov = Math.max(MIN_FOV, Math.min(MAX_FOV, pinchStartFov * scale));
+            state.needsRender = true;
+          }
+          return;
+        }
+
+        if (!state.dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        if (Math.hypot(dx, dy) > 2) dismissHint();
+
+        const sens = (state.fov * Math.PI) / 180 / Math.max(360, state.cssHeight);
+        const dYaw = -dx * sens * 1.15;
+        const dPitch = dy * sens * 1.15;
+        if (state.gyroActive) {
+          state.gyroBaseYaw += dYaw;
+          state.gyroBasePitch = Math.max(-1.42, Math.min(1.42, state.gyroBasePitch + dPitch));
+        }
+        state.yaw += dYaw;
+        state.pitch = Math.max(-1.42, Math.min(1.42, state.pitch + dPitch));
+        state.velYaw = dYaw;
+        state.velPitch = dPitch;
+        state.needsRender = true;
+      });
+
+      function endPointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) pinchStartDist = 0;
+        if (activePointers.size === 0) {
+          state.dragging = false;
+          canvas.classList.remove("dragging");
+        } else if (activePointers.size === 1) {
+          const only = [...activePointers.values()][0];
+          lastX = only.x;
+          lastY = only.y;
+          state.dragging = true;
+        }
+      }
+
+      canvas.addEventListener("pointerup", endPointer);
+      canvas.addEventListener("pointercancel", endPointer);
+
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          state.targetFov = Math.max(MIN_FOV, Math.min(MAX_FOV, state.targetFov + e.deltaY * 0.04));
+          state.needsRender = true;
+        },
+        { passive: false }
+      );
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+          state.yaw -= 0.12;
+          state.needsRender = true;
+        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+          state.yaw += 0.12;
+          state.needsRender = true;
+        } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+          state.pitch = Math.min(1.42, state.pitch + 0.08);
+          state.needsRender = true;
+        } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+          state.pitch = Math.max(-1.42, state.pitch - 0.08);
+          state.needsRender = true;
+        } else if (e.key >= "1" && e.key <= String(POINTS.length)) {
+          goToPoint(POINTS[Number(e.key) - 1].id, false);
+        }
+      });
+
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        statusEl.textContent = "Contexto grafico interrompido. Recarregue a pagina.";
+        statusEl.classList.remove("hidden");
+      });
+
+      window.addEventListener("resize", resize);
+
+      buildStaticUI();
+      resize();
+      updateActiveUI();
+      requestAnimationFrame(renderFrame);
+
+      loadPointTexture(POINTS[0])
+        .then(() => {
+          state.needsRender = true;
+          statusEl.classList.add("hidden");
+          // Background preload remaining 3 viewpoints for instant transitions
+          POINTS.slice(1).forEach((pt) => {
+            loadPointTexture(pt).catch(() => {});
+          });
+        })
+        .catch(() => {
+          statusEl.textContent = "Nao foi possivel carregar as imagens 360.";
+        });
+    })();
+  </script>
+</body>
+</html>
