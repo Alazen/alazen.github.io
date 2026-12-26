@@ -234,6 +234,32 @@ function checkBounds(html, models) {
     }
   }
 
+  const maxCpt = Math.max(...models.map(m => m.briefcaseCostPerTask));
+  const minCpt = Math.min(...models.map(m => m.briefcaseCostPerTask));
+  const cptMatch = metricsBlock.match(/\bbriefcaseCostPerTask:\s*\{[\s\S]*?baseBounds:\s*\(\)\s*=>\s*\(state\.costScale === 'log' \? \[([^,]+),\s*([^\]]+)\] : \[([^,]+),\s*([^\]]+)\]\)/);
+  if (cptMatch) {
+    const [, logMin, logMax, linMin, linMax] = cptMatch.map(Number);
+    if (minCpt < logMin || maxCpt > logMax) {
+      warnings.push(`briefcaseCostPerTask [${minCpt}, ${maxCpt}] exceeds log baseBounds [${logMin}, ${logMax}]`);
+    }
+    if (minCpt < linMin || maxCpt > linMax) {
+      warnings.push(`briefcaseCostPerTask [${minCpt}, ${maxCpt}] exceeds linear baseBounds [${linMin}, ${linMax}]`);
+    }
+  }
+
+  const maxTpt = Math.max(...models.map(m => m.briefcaseTimePerTaskMin));
+  const minTpt = Math.min(...models.map(m => m.briefcaseTimePerTaskMin));
+  const tptMatch = metricsBlock.match(/\bbriefcaseTimePerTaskMin:\s*\{[\s\S]*?baseBounds:\s*\(\)\s*=>\s*\(state\.costScale === 'log' \? \[([^,]+),\s*([^\]]+)\] : \[([^,]+),\s*([^\]]+)\]\)/);
+  if (tptMatch) {
+    const [, logMin, logMax, linMin, linMax] = tptMatch.map(Number);
+    if (minTpt < logMin || maxTpt > logMax) {
+      warnings.push(`briefcaseTimePerTaskMin [${minTpt}, ${maxTpt}] exceeds log baseBounds [${logMin}, ${logMax}]`);
+    }
+    if (minTpt < linMin || maxTpt > linMax) {
+      warnings.push(`briefcaseTimePerTaskMin [${minTpt}, ${maxTpt}] exceeds linear baseBounds [${linMin}, ${linMax}]`);
+    }
+  }
+
   return warnings;
 }
 

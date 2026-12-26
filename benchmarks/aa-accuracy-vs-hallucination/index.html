@@ -1162,6 +1162,8 @@
         <div class="tip-row"><span>Omniscience cost</span><strong id="tip-cost"></strong></div>
         <div class="tip-row"><span>Briefcase Elo</span><strong id="tip-brief-elo"></strong></div>
         <div class="tip-row"><span>Briefcase total cost</span><strong id="tip-brief-cost"></strong></div>
+        <div class="tip-row"><span>Briefcase cost / task</span><strong id="tip-brief-cpt"></strong></div>
+        <div class="tip-row"><span>Briefcase time / task</span><strong id="tip-brief-time"></strong></div>
         <div class="tip-quad" id="tip-quad"></div>
       </div>
     </div>
@@ -1352,7 +1354,7 @@
   const STORAGE_KEY = 'aa-omni-selected-models-v1';
   const MIN_NORM_GAP = 0.025;
   const ALL_CREATORS = ['openai', 'google', 'anthropic'];
-  const AXIS_KEYS = ['accuracy', 'hallucinationRate', 'totalCost', 'briefcaseElo', 'briefcaseTotalCost'];
+  const AXIS_KEYS = ['accuracy', 'hallucinationRate', 'totalCost', 'briefcaseElo', 'briefcaseTotalCost', 'briefcaseCostPerTask', 'briefcaseTimePerTaskMin'];
   const TABLE_SORT_KEYS = ['shortName', 'briefcaseElo', 'briefcaseCostPerTask', 'briefcaseTimePerTaskMin'];
   const DEFAULT_TABLE_SORT = 'briefcaseElo';
   const DEFAULT_TABLE_DIR = 'desc';
@@ -1468,6 +1470,32 @@
       shortThreshold: '<= $100',
       baseBounds: () => (state.costScale === 'log' ? [0.4, 3000] : [0, 2100]),
       isLog: () => state.costScale === 'log'
+    },
+    briefcaseCostPerTask: {
+      key: 'briefcaseCostPerTask',
+      unit: 'usd',
+      title: 'AA-Briefcase Cost per Task',
+      shortTitle: 'Cost per task',
+      axisTitle: () => (state.costScale === 'log' ? 'AA-Briefcase Cost per Task (USD, log scale)' : 'AA-Briefcase Cost per Task (USD)'),
+      better: 'low',
+      threshold: 1,
+      thresholdLabel: 'at most $1.00',
+      shortThreshold: '<= $1.00',
+      baseBounds: () => (state.costScale === 'log' ? [0.005, 40] : [0, 25]),
+      isLog: () => state.costScale === 'log'
+    },
+    briefcaseTimePerTaskMin: {
+      key: 'briefcaseTimePerTaskMin',
+      unit: 'min',
+      title: 'AA-Briefcase Time per Task',
+      shortTitle: 'Time per task',
+      axisTitle: () => (state.costScale === 'log' ? 'AA-Briefcase Time per Task (min, log scale)' : 'AA-Briefcase Time per Task (min)'),
+      better: 'low',
+      threshold: 15,
+      thresholdLabel: 'at most 15 min',
+      shortThreshold: '<= 15m',
+      baseBounds: () => (state.costScale === 'log' ? [0.8, 120] : [0, 100]),
+      isLog: () => state.costScale === 'log'
     }
   };
 
@@ -1549,6 +1577,7 @@
     const unit = METRICS[metricKey].unit;
     if (unit === 'pct') return String(Number(val.toFixed(4)));
     if (unit === 'elo') return String(Number(val.toFixed(1)));
+    if (unit === 'min') return String(Number(val.toFixed(2)));
     return String(Number(val.toPrecision(5)));
   }
 
@@ -1665,6 +1694,16 @@
     }
   }
 
+  function syncScaleButton() {
+    const hasUsd = METRICS[state.xMetric].unit === 'usd' || METRICS[state.yMetric].unit === 'usd';
+    const hasMin = METRICS[state.xMetric].unit === 'min' || METRICS[state.yMetric].unit === 'min';
+    const prefix = hasUsd && !hasMin ? 'Cost scale' : (hasMin && !hasUsd ? 'Time scale' : 'Scale');
+    const mode = state.costScale === 'log' ? 'Log' : 'Linear';
+    costScaleBtn.setAttribute('aria-pressed', String(state.costScale === 'log'));
+    costScaleBtn.textContent = `${prefix}: ${mode}`;
+    costScaleBtn.title = `${prefix}: ${mode}`;
+  }
+
   function syncViewVisibility() {
     const isTable = state.view === 'table';
     chartStage.hidden = isTable;
@@ -1686,9 +1725,7 @@
 
   function syncControlsFromState() {
     creatorBtns.forEach(b => b.setAttribute('aria-pressed', String(state.creators.has(b.dataset.creator))));
-    costScaleBtn.setAttribute('aria-pressed', String(state.costScale === 'log'));
-    costScaleBtn.textContent = state.costScale === 'log' ? 'Cost scale: Log' : 'Cost scale: Linear';
-    costScaleBtn.title = costScaleBtn.textContent;
+    syncScaleButton();
     labelsBtn.setAttribute('aria-pressed', String(!state.showLabels));
     labelsBtn.textContent = state.showLabels ? 'Hide model names' : 'Model names hidden';
     labelsBtn.title = labelsBtn.textContent;
@@ -1832,7 +1869,7 @@
     const span = Math.max(1e-9, hi - lo);
     const unit = METRICS[dom.key].unit;
 
-    if (unit === 'usd' && dom.isLog) {
+    if ((unit === 'usd' || unit === 'min') && dom.isLog) {
       const minExp = Math.floor(Math.log10(Math.max(1e-6, lo)));
       const maxExp = Math.ceil(Math.log10(Math.max(1e-6, hi)));
       const candidateSets = [
@@ -1843,8 +1880,13 @@
         [1, 1.1, 1.2, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9]
       ];
       if (!dom.isZoomed) {
+        const unzoomedTicks = {
+          briefcaseTotalCost: [1, 10, 100, 1000],
+          briefcaseCostPerTask: [0.01, 0.1, 1, 10],
+          briefcaseTimePerTaskMin: [1, 2, 5, 10, 20, 50, 100]
+        };
         return {
-          values: dom.key === 'briefcaseTotalCost' ? [1, 10, 100, 1000] : [0.1, 1, 10, 100, 1000],
+          values: unzoomedTicks[dom.key] || [0.1, 1, 10, 100, 1000],
           step: null
         };
       }
@@ -1878,9 +1920,11 @@
 
     const steps = unit === 'usd'
       ? [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500]
-      : unit === 'elo'
-        ? [2, 5, 10, 20, 25, 50, 100, 200, 250, 300]
-        : [0.002, 0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25];
+      : unit === 'min'
+        ? [0.2, 0.5, 1, 2, 5, 10, 15, 20, 25]
+        : unit === 'elo'
+          ? [2, 5, 10, 20, 25, 50, 100, 200, 250, 300]
+          : [0.002, 0.005, 0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25];
     let step = steps[steps.length - 1];
     for (const s of steps) {
       if (span / s <= 6.2) {
@@ -1921,6 +1965,9 @@
       }
       return '$' + val.toFixed(1);
     }
+    if (unit === 'min') {
+      return (Math.abs(val - Math.round(val)) < 0.05 ? Math.round(val) : val.toFixed(1)) + 'm';
+    }
     if (unit === 'elo') {
       const needDecimal = step != null && step < 5 && Math.abs(val - Math.round(val)) > 0.05;
       return needDecimal ? val.toFixed(1) : Math.round(val).toLocaleString('en-US');
@@ -1937,6 +1984,9 @@
       if (val < 10) return '$' + val.toFixed(2);
       if (val < 100) return span < 30 ? '$' + val.toFixed(1) : '$' + Math.round(val);
       return '$' + Math.round(val).toLocaleString('en-US');
+    }
+    if (unit === 'min') {
+      return (span < 15 ? val.toFixed(1) : Math.round(val)) + 'm';
     }
     if (unit === 'elo') {
       return span < 35 ? val.toFixed(1) : Math.round(val).toLocaleString('en-US');
@@ -1962,7 +2012,8 @@
   }
 
   function isCostMetric(key) {
-    return METRICS[key].unit === 'usd';
+    const u = METRICS[key].unit;
+    return u === 'usd' || u === 'min';
   }
 
   function hasCostAxis() {
@@ -2031,6 +2082,7 @@
     document.title = state.view === 'table'
       ? 'AA-Briefcase v1.1 Comparison Table'
       : `${ySpec.title} vs. ${xSpec.title}`;
+    syncScaleButton();
     syncViewVisibility();
     syncZoomButton();
     plot.setAttribute('aria-label', `Scatter plot of ${ySpec.title} versus ${xSpec.title} across ${MODELS.length} OpenAI, Google, and Anthropic models.`);
@@ -2240,6 +2292,8 @@
     document.getElementById('tip-cost').textContent = fmtCostExact(m.totalCost);
     document.getElementById('tip-brief-elo').textContent = fmtEloExact(m.briefcaseElo);
     document.getElementById('tip-brief-cost').textContent = fmtCostExact(m.briefcaseTotalCost);
+    document.getElementById('tip-brief-cpt').textContent = fmtCostExact(m.briefcaseCostPerTask);
+    document.getElementById('tip-brief-time').textContent = fmtTimeMin(m.briefcaseTimePerTaskMin);
     const quadEl = document.getElementById('tip-quad');
     const ySpec = METRICS[state.yMetric];
     const xSpec = METRICS[state.xMetric];
@@ -3305,9 +3359,7 @@
 
   costScaleBtn.addEventListener('click', () => {
     state.costScale = state.costScale === 'log' ? 'linear' : 'log';
-    costScaleBtn.setAttribute('aria-pressed', String(state.costScale === 'log'));
-    costScaleBtn.textContent = state.costScale === 'log' ? 'Cost scale: Log' : 'Cost scale: Linear';
-    costScaleBtn.title = costScaleBtn.textContent;
+    syncScaleButton();
     if (state.zoomToData) {
       applyZoomToData();
     } else {
